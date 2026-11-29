@@ -1,0 +1,7 @@
+.git
+data
+cache
+results
+**/__pycache__
+*.egg-info
+checkpoints/**/last.pt

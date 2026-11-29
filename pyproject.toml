@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "surge3d"
+version = "0.1.0"
+description = "3D-SURGE (E2): MSD Task03 Liver -> AMOS CT/MRI"
+requires-python = ">=3.10"
+dependencies = []          # see requirements.txt (torch is provided by the base image)
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

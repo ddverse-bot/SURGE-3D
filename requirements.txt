@@ -1,0 +1,10 @@
+# torch/torchvision come from the Docker base image (pytorch/pytorch ...) -- install them yourself outside Docker.
+monai[nibabel,tqdm]==1.4.0
+nibabel>=5.0
+numpy<2
+scipy
+scikit-learn
+pandas
+matplotlib
+remotezip
+pytest

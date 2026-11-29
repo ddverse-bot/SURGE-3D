@@ -1,0 +1,24 @@
+name: smoke
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  python-cpu:            # fast: pytest (synthetic end-to-end + your checkpoint if committed)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: true }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r requirements.txt && pip install -e . --no-deps
+      - run: python -m pytest -x -q -s
+
+  docker-build:          # proves the Dockerfile builds and the smoke test runs inside it
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: true }
+      - run: docker build -t surge3d .
+      - run: docker run --rm surge3d python -m surge3d.cli smoke

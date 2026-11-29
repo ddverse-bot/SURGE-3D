@@ -1,0 +1,21 @@
+# CPU:  docker compose run --rm surge python -m surge3d.cli smoke
+# GPU:  docker compose --profile gpu run --rm surge-gpu python -m surge3d.cli train   (needs nvidia-container-toolkit)
+services:
+  surge:
+    build: .
+    image: surge3d:latest
+    working_dir: /workspace
+    shm_size: "8gb"
+    volumes:
+      - .:/workspace            # data/, cache/, checkpoints/, results/ live in the repo folder
+  surge-gpu:
+    extends:
+      service: surge
+    profiles: ["gpu"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
