@@ -1,4 +1,3 @@
-"""E2 training: 3D U-Net with CE + Dice + lambda * 3D-SURGE (frozen envelope). Resumable."""
 import json
 import time
 
