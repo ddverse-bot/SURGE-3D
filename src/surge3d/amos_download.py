@@ -1,8 +1,5 @@
 """AMOS22 download helpers. The official archive amos22.zip is ~24 GB (Zenodo), so by default we fetch only a
 few labelled CT / MRI cases using HTTP range requests (remotezip) instead of the whole file.
-
-Override the URL with $AMOS_URL if Zenodo asks you to request access to a given record version.
-Respect the AMOS data usage agreement; never commit the data to git.
 """
 import os
 import re
