@@ -11,7 +11,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("smoke", help="CPU smoke test on tiny synthetic data (+ validates your checkpoint if present)")
-    sub.add_parser("download-msd", help="download MSD Task03 Liver images+labels (~25 GB free disk needed)")
+    sub.add_parser("download-msd", help="download MSD Task03 Liver (~28 GB tar, ~60 GB free disk needed)")
     a = sub.add_parser("download-amos", help="download labelled AMOS22 cases (subset via HTTP range, or --full 24 GB)")
     a.add_argument("--n-ct", type=int, default=5); a.add_argument("--n-mri", type=int, default=5)
     a.add_argument("--full", action="store_true")
@@ -27,6 +27,18 @@ def main(argv=None):
     e.add_argument("--seed", type=int, default=0); e.add_argument("--ckpt"); e.add_argument("--env")
     e.add_argument("--amos-dir"); e.add_argument("--max-cases", type=int); e.add_argument("--device", default="auto")
     e.add_argument("--qualitative", action="store_true"); e.add_argument("--out-dir")
+    sub.add_parser("oct-smoke", help="CPU smoke test of the OCT AMD/DME pipeline on tiny synthetic TIFFs")
+    sub.add_parser("oct-download", help="download the OCT archive (needs OCT_URL, or OCT_ARTICLE_ID + OCT_FILE_ID)")
+    o = sub.add_parser("oct-prepare", help="OCT: index volumes, preprocess to cache, create patient-level 70:15:15 splits")
+    o.add_argument("--diseases", nargs="+", default=["AMD", "DME"], choices=["AMD", "DME"])
+    ot = sub.add_parser("oct-train", help="OCT: train E2 (CE+Dice+3D-SURGE) per disease; resumable")
+    oe = sub.add_parser("oct-eval", help="OCT: select lambda on validation, evaluate on the internal test set (+ --cross)")
+    for q in (ot, oe):
+        q.add_argument("--diseases", nargs="+", default=["AMD", "DME"], choices=["AMD", "DME"])
+        q.add_argument("--lams", nargs="+", type=float, default=[10.0]); q.add_argument("--seed", type=int, default=0)
+        q.add_argument("--device", default="auto"); q.add_argument("--vox", nargs=3, type=float); q.add_argument("--unit")
+    ot.add_argument("--epochs", type=int); ot.add_argument("--num-workers", type=int)
+    oe.add_argument("--qualitative", action="store_true"); oe.add_argument("--cross", action="store_true")
 
     from .sensitivity import GROUP_VALUES
     n = sub.add_parser("sensitivity", help="Table 9: SURGE hyperparameter sensitivity (12 trainings, GPU-hours; resumable)")
@@ -51,6 +63,32 @@ def main(argv=None):
         from .data import prepare_msd
         split, files, _ = prepare_msd(get_cfg(), paths)
         return print({k: len(v) for k, v in files.items()})
+
+    if args.cmd == "oct-smoke":
+        from .oct_smoke import run_oct_smoke
+        return run_oct_smoke()
+    if args.cmd == "oct-download":
+        from .oct_data import download_oct, oct_paths
+        return download_oct(oct_paths(paths).raw)
+    if args.cmd in ("oct-prepare", "oct-train", "oct-eval"):
+        from .oct_data import Archive, ensure_cached, get_oct_cfg, index_records, make_files, oct_paths
+        P = oct_paths(paths); device = resolve_device(getattr(args, "device", "auto"))
+        cfg = get_oct_cfg(epochs=getattr(args, "epochs", None), num_workers=getattr(args, "num_workers", None),
+                          vox=tuple(args.vox) if getattr(args, "vox", None) else None, unit=getattr(args, "unit", None))
+        arch = Archive(P.raw); recs = index_records(arch.names, cfg); files = make_files(arch, recs, cfg, P, args.diseases)
+        parts = ("val", "test") if args.cmd == "oct-eval" else ("train", "val", "test")
+        ensure_cached(arch, [r for d in args.diseases for k in parts for r in files[d][k]], cfg, P)
+        if args.cmd == "oct-prepare":
+            return print({d: {k: len(v) for k, v in files[d].items()} for d in args.diseases})
+        if args.cmd == "oct-train":
+            from .oct_exp import train_oct
+            for d in args.diseases:
+                for lam in args.lams:
+                    train_oct(d, lam, args.seed, cfg, files, P.cache, P, device)
+            return
+        from .oct_exp import run_oct_eval
+        print("device:", device)
+        return run_oct_eval(args.diseases, args.lams, args.seed, cfg, files, P.cache, P, device, args.qualitative, args.cross)
 
     if args.cmd == "sensitivity" and args.table_only:
         from .sensitivity import write_tables
