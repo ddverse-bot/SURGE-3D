@@ -1,10 +1,3 @@
-"""Segmentation / boundary / calibration / uncertainty metrics (ported from the notebook).
-
-Two evaluation modes:
-  msd   : 3-class (bg/liver/tumour) ground truth -> liver, tumour and organ (liver+tumour) metrics.
-  amos  : AMOS provides a whole-liver label only (no tumour). The model's liver+tumour prediction (pred > 0)
-          is compared with the AMOS liver, so metrics are reported for `organ`.
-"""
 import time
 
 import numpy as np
