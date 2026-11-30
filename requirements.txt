@@ -7,4 +7,7 @@ scikit-learn
 pandas
 matplotlib
 remotezip
+tifffile
+imagecodecs
+requests
 pytest
