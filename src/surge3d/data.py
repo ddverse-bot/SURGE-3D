@@ -1,4 +1,3 @@
-"""MSD Task03 / AMOS22 loading, patient-level split, preprocessing cache, training transforms."""
 import json
 import re
 from pathlib import Path
@@ -20,12 +19,29 @@ K3 = ["image", "label"]
 
 
 # ------------------------------------------------------------------ MSD Task03 + split
+def _msd_missing(data_dir):
+    try:
+        cs = msd_cases(data_dir)
+    except Exception:
+        return ["dataset.json"]
+    return [f for c in cs for f in (c["image"], c["label"]) if not (Path(f).exists() and Path(f).stat().st_size > 0)]
+
+
 def download_msd(data_dir):
-    from monai.apps import download_and_extract
+    """Stream the tar and extract only imagesTr + labelsTr + dataset.json (~25 GB free disk, no tar kept)."""
+    import shutil
+    import subprocess
     data_dir = Path(data_dir); data_dir.mkdir(parents=True, exist_ok=True)
-    if not (data_dir / "Task03_Liver" / "dataset.json").exists():
-        download_and_extract(MSD_URL, filepath=str(data_dir / "Task03_Liver.tar"), output_dir=str(data_dir))
-        (data_dir / "Task03_Liver.tar").unlink(missing_ok=True)
+    for attempt in range(1, 4):
+        if not _msd_missing(data_dir):
+            return
+        print(f"MSD download attempt {attempt} (no progress bar; ~10-20 min) ...")
+        shutil.rmtree(data_dir / "Task03_Liver", ignore_errors=True)
+        subprocess.run(f"set -o pipefail; curl -L -s -f --retry 5 --retry-delay 5 '{MSD_URL}' | "
+                       f"tar -x -C '{data_dir}' --wildcards '*/imagesTr/*' '*/labelsTr/*' '*/dataset.json'",
+                       shell=True, executable="/bin/bash")
+    if _msd_missing(data_dir):
+        raise RuntimeError("MSD download incomplete - check the connection and free disk (~25 GB needed)")
 
 
 def msd_cases(data_dir):

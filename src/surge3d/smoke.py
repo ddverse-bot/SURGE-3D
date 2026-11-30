@@ -1,10 +1,3 @@
-"""End-to-end smoke test on tiny SYNTHETIC data (CPU, a few minutes, no downloads).
-
-Exercises the real code paths: NIfTI loading -> RAS/resample/normalise cache -> patch sampling/augmentation ->
-E2 training with the SURGE loss -> checkpoint save/resume -> AMOS CT / AMOS MRI / MSD-test evaluation ->
-CSV outputs. If checkpoints/E2_s0/best.pt exists in the repo it is also loaded (strict) and run on a volume,
-which proves your trained checkpoint matches this architecture.
-"""
 import json
 import shutil
 import tempfile
@@ -18,6 +11,7 @@ from .config import Paths, get_cfg
 from .data import get_split, load_case, msd_cases, prepare_msd
 from .evaluate import run_eval
 from .model import infer_probs, load_weights, make_model
+from .sensitivity import run_sensitivity
 from .surge import surge_loss
 from .train import train_e2
 
@@ -94,26 +88,34 @@ def run_smoke(workdir=None, keep=False):
                   surge=dict(warmup_epochs=1, K=256, K_eval=256, min_pts=16,
                              radii={1: [10., 20., 40.], 2: [5., 10., 20.]}))
     env = {1: (1e-3, 1.0), 2: (1e-3, 1.0)}   # synthetic envelope, smoke test only
-    print(f"[1/5] SURGE loss gradient check ... loss={check_surge_gradients():.5f} OK")
+    print(f"[1/6] SURGE loss gradient check ... loss={check_surge_gradients():.5f} OK")
     build_synthetic_data(paths.data)
-    print("[2/5] synthetic NIfTI data written; preprocessing + split (4/1/1)")
+    print("[2/6] synthetic NIfTI data written; preprocessing + split (4/1/1)")
     split, files, cdir = prepare_msd(cfg, paths, sizes=(4, 1, 1))
-    print("[3/5] training E2 for 2 epochs on CPU (epoch 2 has the SURGE term active)")
+    print("[3/6] training E2 for 2 epochs on CPU (epoch 2 has the SURGE term active)")
     log = train_e2(0, env, cfg, files, cdir, paths.ckpt_dir(0), "cpu")
     assert (paths.ckpt_dir(0) / "best.pt").exists() and (paths.ckpt_dir(0) / "last.pt").exists()
     assert all(np.isfinite(r["loss"]) for r in log)
-    print("[4/5] evaluating on synthetic AMOS CT, AMOS MRI and MSD test")
+    print("[4/6] evaluating on synthetic AMOS CT, AMOS MRI and MSD test")
     df = run_eval(cfg, paths, ["amos_ct", "amos_mri", "msd_test"], paths.ckpt_dir(0) / "best.pt", "cpu", env,
                   out_dir=paths.results, qualitative=True)
     assert set(df.dataset) == {"amos_ct", "amos_mri", "msd_test"} and len(df) == 5
     assert {"dice_organ", "hd95_organ", "ece_organ", "auroc_band"} <= set(df.columns)
     assert (paths.results / "per_case_metrics.csv").exists() and (paths.results / "qualitative_amos_mri.png").exists()
+    print("[5/6] sensitivity mini-run (shared warm-up -> branch -> envelopes -> table); the E2 smoke model stands in for E1")
+    tiny_default = dict(lam=10.0, tube=2, K=256, q=0.95, warm=1)
+    tiny_groups = {"lambda": ("lam", [1.0, 10.0]), "warmup": ("warm", [1, 2])}
+    tbl = run_sensitivity(cfg, files, cdir, paths.sens, "cpu", paths.ckpt_dir(0) / "best.pt", ["lambda", "warmup"],
+                          epochs=4, default=tiny_default, group_values=tiny_groups)
+    assert len(tbl) == 4 and tbl.is_default.sum() == 2, tbl      # default row appears once per group
+    for f in ("table9_hyperparameter_sensitivity.csv", "table9_liver.tex", "envelopes.json"):
+        assert (paths.sens / f).exists(), f
     real = Path(__file__).resolve().parents[2] / "checkpoints" / "E2_s0" / "best.pt"
     if real.exists():
         n = check_real_checkpoint(real)
-        print(f"[5/5] your checkpoint {real.name} loads strictly into the 3D U-Net ({n / 1e6:.2f} M params) and runs OK")
+        print(f"[6/6] your checkpoint {real.name} loads strictly into the 3D U-Net ({n / 1e6:.2f} M params) and runs OK")
     else:
-        print("[5/5] checkpoints/E2_s0/best.pt not found -> skipped (add your trained checkpoint to check it)")
+        print("[6/6] checkpoints/E2_s0/best.pt not found -> skipped (add your trained checkpoint to check it)")
     if not keep and workdir is None:
         shutil.rmtree(work, ignore_errors=True)
     print("\nSMOKE TEST PASSED")

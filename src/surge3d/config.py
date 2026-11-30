@@ -1,4 +1,3 @@
-"""Configuration and paths. Values mirror the CFG dict of the original Colab notebook."""
 import copy
 import os
 from pathlib import Path
@@ -45,9 +44,10 @@ class Paths:
         self.splits = self.root / "splits"
         self.envelope = self.root / "envelope"
         self.results = self.root / "results"
+        self.sens = self.root / "sensitivity"
 
     def make(self):
-        for d in (self.data, self.cache, self.ckpt, self.splits, self.envelope, self.results):
+        for d in (self.data, self.cache, self.ckpt, self.splits, self.envelope, self.results, self.sens):
             d.mkdir(parents=True, exist_ok=True)
         return self
 

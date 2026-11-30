@@ -8,3 +8,5 @@ results/*
 checkpoints/**/last.pt
 *.tar
 *.zip
+sensitivity/**/*.pt
+.venv/

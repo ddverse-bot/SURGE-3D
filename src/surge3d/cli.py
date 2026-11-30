@@ -1,4 +1,3 @@
-"""python -m surge3d.cli <command>   (see README)"""
 import argparse
 import json
 from pathlib import Path
@@ -12,7 +11,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("smoke", help="CPU smoke test on tiny synthetic data (+ validates your checkpoint if present)")
-    sub.add_parser("download-msd", help="download MSD Task03 Liver (~28 GB tar, ~60 GB free disk needed)")
+    sub.add_parser("download-msd", help="download MSD Task03 Liver images+labels (~25 GB free disk needed)")
     a = sub.add_parser("download-amos", help="download labelled AMOS22 cases (subset via HTTP range, or --full 24 GB)")
     a.add_argument("--n-ct", type=int, default=5); a.add_argument("--n-mri", type=int, default=5)
     a.add_argument("--full", action="store_true")
@@ -28,6 +27,14 @@ def main(argv=None):
     e.add_argument("--seed", type=int, default=0); e.add_argument("--ckpt"); e.add_argument("--env")
     e.add_argument("--amos-dir"); e.add_argument("--max-cases", type=int); e.add_argument("--device", default="auto")
     e.add_argument("--qualitative", action="store_true"); e.add_argument("--out-dir")
+
+    from .sensitivity import GROUP_VALUES
+    n = sub.add_parser("sensitivity", help="Table 9: SURGE hyperparameter sensitivity (12 trainings, GPU-hours; resumable)")
+    n.add_argument("--groups", nargs="+", default=list(GROUP_VALUES), choices=list(GROUP_VALUES))
+    n.add_argument("--epochs", type=int, default=100); n.add_argument("--seed", type=int, default=0)
+    n.add_argument("--e1-ckpt", help="baseline E1 best.pt (default checkpoints/E1_s0/best.pt); only needed to fit missing envelopes")
+    n.add_argument("--device", default="auto"); n.add_argument("--num-workers", type=int)
+    n.add_argument("--table-only", action="store_true", help="only rebuild the CSV/LaTeX from existing sensitivity/*/result.json")
     args = ap.parse_args(argv)
     paths = Paths(args.root).make()
 
@@ -45,7 +52,18 @@ def main(argv=None):
         split, files, _ = prepare_msd(get_cfg(), paths)
         return print({k: len(v) for k, v in files.items()})
 
+    if args.cmd == "sensitivity" and args.table_only:
+        from .sensitivity import write_tables
+        return write_tables(paths.sens, args.groups)
     device = resolve_device(args.device)
+    if args.cmd == "sensitivity":
+        from .data import prepare_msd
+        from .sensitivity import run_sensitivity
+        cfg = get_cfg(epochs=args.epochs, num_workers=args.num_workers)
+        split, files, cdir = prepare_msd(cfg, paths)
+        e1 = Path(args.e1_ckpt) if args.e1_ckpt else paths.ckpt / f"E1_s{args.seed}" / "best.pt"
+        print({k: len(v) for k, v in files.items()}, "| device:", device)
+        return run_sensitivity(cfg, files, cdir, paths.sens, device, e1, args.groups, args.seed, args.epochs)
     env_path = Path(args.env) if args.env else paths.env_file(args.seed)
     if args.cmd == "train":
         from .data import prepare_msd
