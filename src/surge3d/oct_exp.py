@@ -1,8 +1,4 @@
 """3D-SURGE E2 on 3D OCT (single lesion class): model, SURGE, bootstrapped envelope, training, evaluation.
-
-Differences to the MSD pipeline (same as the OCT notebook): 2-class U-Net, Dice+CE without background, distances
-scaled per axis by cfg["vox"], and NO E1: the envelope (C0, beta3) is fitted from the same network at the end of a
-plain CE+Dice warm-up on TRAINING volumes only, then frozen. Best-checkpoint selection only once SURGE is active.
 """
 import json
 import time
