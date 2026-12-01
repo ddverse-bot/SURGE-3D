@@ -27,6 +27,14 @@ def main(argv=None):
     e.add_argument("--seed", type=int, default=0); e.add_argument("--ckpt"); e.add_argument("--env")
     e.add_argument("--amos-dir"); e.add_argument("--max-cases", type=int); e.add_argument("--device", default="auto")
     e.add_argument("--qualitative", action="store_true"); e.add_argument("--out-dir")
+    sub.add_parser("pet-smoke", help="CPU smoke test of the FDG-PET (ENHANCE.PET) pipeline on synthetic PET/CT")
+    pp = sub.add_parser("pet-prepare", help="PET: download studies from the public bucket (needs PET_BUCKET), resample, crop, cache")
+    pp.add_argument("--n", type=int, default=30, help="number of studies (random subset, seed 0); 0 = all")
+    pp.add_argument("--margin-mm", type=float, default=80); pp.add_argument("--no-crop", action="store_true")
+    pe = sub.add_parser("pet-eval", help="PET: test the trained E2 on the cached studies (CT arm + PET arm); no training")
+    pe.add_argument("--seed", type=int, default=0); pe.add_argument("--ckpt"); pe.add_argument("--env"); pe.add_argument("--device", default="auto")
+    pe.add_argument("--arms", nargs="+", default=["ct", "pet"], choices=["ct", "pet"]); pe.add_argument("--max-cases", type=int)
+    pe.add_argument("--export-regions", action="store_true", help="save liver-region PET NIfTIs")
     sub.add_parser("oct-smoke", help="CPU smoke test of the OCT AMD/DME pipeline on tiny synthetic TIFFs")
     sub.add_parser("oct-download", help="download the OCT archive (needs OCT_URL, or OCT_ARTICLE_ID + OCT_FILE_ID)")
     o = sub.add_parser("oct-prepare", help="OCT: index volumes, preprocess to cache, create patient-level 70:15:15 splits")
@@ -64,6 +72,26 @@ def main(argv=None):
         split, files, _ = prepare_msd(get_cfg(), paths)
         return print({k: len(v) for k, v in files.items()})
 
+    if args.cmd == "pet-smoke":
+        from .pet_smoke import run_pet_smoke
+        return run_pet_smoke()
+    if args.cmd in ("pet-prepare", "pet-eval"):
+        from .pet_data import PET_CFG, pet_paths, prepare_pet
+        P = pet_paths(paths)
+        if args.cmd == "pet-prepare":
+            pc = dict(PET_CFG, n=args.n, roi_margin_mm=args.margin_mm, crop_to_liver_roi=not args.no_crop)
+            return prepare_pet(get_cfg(), P, pc)
+        from .pet_eval import run_pet_eval
+        from .train import load_env
+        ckpt = Path(args.ckpt) if args.ckpt else paths.ckpt_dir(args.seed) / "best.pt"
+        if not ckpt.exists():
+            raise SystemExit(f"checkpoint {ckpt} not found (put your trained E2 best.pt there or pass --ckpt)")
+        env_path = Path(args.env) if args.env else paths.env_file(args.seed)
+        env = load_env(env_path) if env_path.exists() else None
+        if env is None:
+            print(f"note: {env_path} not found -> envelope-violation metrics are skipped")
+        device = resolve_device(args.device); print("device:", device)
+        return run_pet_eval(get_cfg(), P, ckpt, env, device, tuple(args.arms), args.max_cases, args.export_regions)
     if args.cmd == "oct-smoke":
         from .oct_smoke import run_oct_smoke
         return run_oct_smoke()
