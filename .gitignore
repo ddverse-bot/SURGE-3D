@@ -9,4 +9,4 @@ checkpoints/**/last.pt
 *.tar
 *.zip
 sensitivity/**/*.pt
-.venv/
+baselines/**/*.pt
