@@ -27,6 +27,14 @@ def main(argv=None):
     e.add_argument("--seed", type=int, default=0); e.add_argument("--ckpt"); e.add_argument("--env")
     e.add_argument("--amos-dir"); e.add_argument("--max-cases", type=int); e.add_argument("--device", default="auto")
     e.add_argument("--qualitative", action="store_true"); e.add_argument("--out-dir")
+    sub.add_parser("ablations-smoke", help="CPU smoke test of the SURGE ablations pipeline on synthetic data")
+    AB = ["single_scale", "two_scales", "geodesic", "radius_env", "beta0", "beta1", "beta2", "agg_max", "agg_lse", "no_norm", "plain_entropy", "shuffled_env"]
+    ar = sub.add_parser("ablations-run", help="SURGE ablations: train variants from a shared warm-up (GPU-hours, resumable), evaluate, build tables")
+    ar.add_argument("--variants", nargs="+", choices=AB); ar.add_argument("--epochs", type=int, default=100); ar.add_argument("--seed", type=int, default=0)
+    ar.add_argument("--e1-ckpt", help="baseline E1 best.pt (default checkpoints/E1_s0/best.pt); only needed to fit missing envelopes")
+    ar.add_argument("--e2-ckpt", help="full model = your E2 (default checkpoints/E2_s0/best.pt)"); ar.add_argument("--geo-k", type=int, default=512)
+    ar.add_argument("--device", default="auto"); ar.add_argument("--num-workers", type=int)
+    sub.add_parser("ablations-table", help="rebuild ablations CSV + LaTeX from existing ablations/*/result.json (no data/GPU needed)")
     sub.add_parser("baselines-smoke", help="CPU smoke test of the in-domain baselines pipeline on synthetic data")
     M7 = ["ce_dice", "focal", "ls", "svls", "mbls", "nacl", "boundary"]
     for nm, hlp in (("baselines-run", "Baselines: train the 7 loss variants (same U-Net/split/budget) + compile the table; resumable, GPU-hours"),
@@ -37,7 +45,7 @@ def main(argv=None):
         q.add_argument("--methods", nargs="+", default=M7, choices=M7); q.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2])
         q.add_argument("--folds", nargs="+"); q.add_argument("--device", default="auto")
         if nm == "baselines-run":
-            q.add_argument("--epochs", type=int, default=100); q.add_argument("--iters", type=int, default=105)
+            q.add_argument("--epochs", type=int, default=50); q.add_argument("--iters", type=int, default=55)
             q.add_argument("--val-every", type=int, default=20); q.add_argument("--val-n", type=int, default=8); q.add_argument("--num-workers", type=int)
     sub.add_parser("pet-smoke", help="CPU smoke test of the FDG-PET (ENHANCE.PET) pipeline on synthetic PET/CT")
     pp = sub.add_parser("pet-prepare", help="PET: download studies from the public bucket (needs PET_BUCKET), resample, crop, cache")
@@ -84,6 +92,21 @@ def main(argv=None):
         split, files, _ = prepare_msd(get_cfg(), paths)
         return print({k: len(v) for k, v in files.items()})
 
+    if args.cmd == "ablations-smoke":
+        from .ablations import run_ablations_smoke
+        return run_ablations_smoke()
+    if args.cmd == "ablations-table":
+        from .ablations import build_tables
+        return build_tables(paths.root / "ablations")
+    if args.cmd == "ablations-run":
+        from .ablations import ABL, run_ablations
+        from .data import prepare_msd
+        device = resolve_device(args.device); cfg = get_cfg(epochs=args.epochs, num_workers=args.num_workers)
+        split, files, cdir = prepare_msd(cfg, paths)
+        e1 = Path(args.e1_ckpt) if args.e1_ckpt else paths.ckpt / f"E1_s{args.seed}" / "best.pt"
+        e2 = Path(args.e2_ckpt) if args.e2_ckpt else paths.ckpt_dir(args.seed) / "best.pt"
+        print({k: len(v) for k, v in files.items()}, "| device:", device)
+        return run_ablations(cfg, files, cdir, paths.root / "ablations", device, e1, e2, args.variants, args.seed, args.epochs, dict(ABL, geo_k=args.geo_k))
     if args.cmd == "baselines-smoke":
         from .baselines import run_baselines_smoke
         return run_baselines_smoke()
