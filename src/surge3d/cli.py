@@ -27,6 +27,18 @@ def main(argv=None):
     e.add_argument("--seed", type=int, default=0); e.add_argument("--ckpt"); e.add_argument("--env")
     e.add_argument("--amos-dir"); e.add_argument("--max-cases", type=int); e.add_argument("--device", default="auto")
     e.add_argument("--qualitative", action="store_true"); e.add_argument("--out-dir")
+    sub.add_parser("baselines-smoke", help="CPU smoke test of the in-domain baselines pipeline on synthetic data")
+    M7 = ["ce_dice", "focal", "ls", "svls", "mbls", "nacl", "boundary"]
+    for nm, hlp in (("baselines-run", "Baselines: train the 7 loss variants (same U-Net/split/budget) + compile the table; resumable, GPU-hours"),
+                    ("baselines-table", "Baselines: rebuild CSV + LaTeX from existing baselines/*/result.json (no data/GPU needed)"),
+                    ("baselines-qualitative", "Baselines: qualitative figure per method (all test cases: image, GT, prediction, entropy)")):
+        q = sub.add_parser(nm, help=hlp)
+        q.add_argument("--protocol", default="same_split", choices=["same_split", "cv5"])
+        q.add_argument("--methods", nargs="+", default=M7, choices=M7); q.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2])
+        q.add_argument("--folds", nargs="+"); q.add_argument("--device", default="auto")
+        if nm == "baselines-run":
+            q.add_argument("--epochs", type=int, default=100); q.add_argument("--iters", type=int, default=105)
+            q.add_argument("--val-every", type=int, default=20); q.add_argument("--val-n", type=int, default=8); q.add_argument("--num-workers", type=int)
     sub.add_parser("pet-smoke", help="CPU smoke test of the FDG-PET (ENHANCE.PET) pipeline on synthetic PET/CT")
     pp = sub.add_parser("pet-prepare", help="PET: download studies from the public bucket (needs PET_BUCKET), resample, crop, cache")
     pp.add_argument("--n", type=int, default=30, help="number of studies (random subset, seed 0); 0 = all")
@@ -72,6 +84,23 @@ def main(argv=None):
         split, files, _ = prepare_msd(get_cfg(), paths)
         return print({k: len(v) for k, v in files.items()})
 
+    if args.cmd == "baselines-smoke":
+        from .baselines import run_baselines_smoke
+        return run_baselines_smoke()
+    if args.cmd in ("baselines-run", "baselines-table", "baselines-qualitative"):
+        from . import baselines as T1
+        out = paths.root / "baselines"; out.mkdir(exist_ok=True)
+        if args.cmd == "baselines-table":
+            return T1.build_table(out, args.methods, T1.fold_names(args.protocol, args.folds), args.seeds, args.protocol)
+        device = resolve_device(args.device); cfg = get_cfg(num_workers=getattr(args, "num_workers", None))
+        ctx = T1.build_ctx(cfg, paths, out, args.protocol, args.folds, getattr(args, "epochs", 50), getattr(args, "iters", 55),
+                           getattr(args, "val_every", 20), getattr(args, "val_n", 8), device)
+        if args.cmd == "baselines-run":
+            T1.run_all(ctx, args.methods, args.seeds)
+            return T1.build_table(out, args.methods, list(ctx.folds), args.seeds, args.protocol)
+        for m in args.methods:
+            T1.qualitative(m, ctx, seed=args.seeds[0])
+        return
     if args.cmd == "pet-smoke":
         from .pet_smoke import run_pet_smoke
         return run_pet_smoke()
