@@ -1,3 +1,5 @@
-Dockerfile linguist-vendored=true
 Makefile linguist-vendored=true
 Makefile linguist-detectable=false
+tests/* linguist-vendored
+examples/* linguist-documentation
+scripts/* linguist-documentation
