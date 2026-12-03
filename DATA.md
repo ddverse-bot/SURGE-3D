@@ -4,7 +4,7 @@
 
 | Dataset | Modality | Role in this repo | Volumes used | Labels used | Used by |
 |---|---|---|---|---|---|
-| **MSD Task03 Liver** | CT | **Training**, validation, internal test | 131 labelled (105 / 13 / 13) | 0 background, 1 liver, 2 tumour | main E2, sensitivity, baselines, ablations |
+| **MSD Task03 Liver** | CT | **Training**, validation, internal test | 131 labelled (105 / 13 / 13) | 0 background, 1 liver, 2 tumour | main SURGE-3D, sensitivity, baselines, ablations |
 | **AMOS22** | CT and MRI | **External test only** (never trained on) | labelled CT and MRI cases (all, or a subset) | liver only (AMOS label 6) | `eval` (AMOS CT / AMOS MRI) |
 | **3D OCT** (AMD, DME) | OCT | Separate AMD and DME models: train / val / internal test | 62 AMD, 42 DME labelled volumes (published counts) | binary lesion: PED (AMD), IRF (DME) | `oct-*` commands |
 | **ENHANCE.PET 1.6k** | PET/CT | **Testing only** with the already trained liver E2 | random subset (default 30 studies) | liver (CT-derived organ label) | `pet-*` commands |
