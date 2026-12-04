@@ -8,16 +8,14 @@ evaluation, ablations, external tests) runnable in GitHub Codespaces and Docker.
 and tested on **AMOS CT** and **AMOS MRI**; further studies cover hyperparameter sensitivity, in-domain baselines, SURGE ablations,
 3D OCT (AMD / DME) and an FDG-PET/CT external test.
 
-**Core research problem.** Segmentation networks are confident in the wrong places and uncertain in the wrong places: under domain
-shift (new scanner, new modality) errors concentrate along predicted boundaries, but the uncertainty on those boundaries is
-unstructured, so calibration and error detection degrade. Standard fixes (label smoothing, margin losses, boundary losses) act
-voxel by voxel and say nothing about *how* uncertainty should be distributed over the predicted surface.
+**Core research problem.** Predictive uncertainty in 3D medical image segmentation can exhibit non-uniform spatial concentration along anatomical surfaces. Understanding and characterizing this concentration across multiple geometric scales is important for assessing segmentation reliability, particularly under domain shifts. SURGE-3D investigates this relationship through a multiscale, surface-aware geometric framework.
 
-**Key contribution and motivation.** SURGE regularises the *spatial distribution* of boundary uncertainty. For every neighbourhood
-of the predicted surface it compares the share of total boundary uncertainty it contains (uncertainty concentration) with the share
-of surface area it covers, and penalises neighbourhoods whose concentration exceeds an empirical envelope that is fitted once from
-a baseline model and then frozen. The result is a geometry-aware, data-driven constraint that needs no extra labels, no extra
-network and no test-time cost. Datasets and preprocessing are documented in [DATA.md](DATA.md).
+**Key contribution and motivation.**Uncertainty in 3D medical image segmentation is spatially heterogeneous, often concentrating around complex anatomical boundaries. Understanding its geometric distribution across multiple spatial scales can provide deeper insights into prediction reliability and robustness across imaging domains.
+- Introduces SURGE-3D, a multiscale, surface-aware framework for characterizing predictive uncertainty in 3D medical segmentation.
+- Models uncertainty concentration using physical-space Euclidean neighbourhoods around sampled segmentation surfaces.
+- Develops an empirical concentration envelope to identify excessive localized uncertainty.
+- Evaluates the framework across multiple datasets and imaging modalities, including CT, MRI and PET.
+Datasets and preprocessing are documented in [DATA.md](DATA.md).
 
 ## 02 · Overview
 
