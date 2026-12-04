@@ -104,8 +104,8 @@ There are no YAML files: defaults live in Python dictionaries and most can be ov
 | **Inference** | sliding window 96³, overlap 0.5, Gaussian weighting | | `model.py` |
 | **Random seeds** | seed 0 (`--seed`); split generated with `RandomState(42)`; envelope patch sampling seed 123; evaluation sub-sampling seed 0 | | `train.py`, `data.py`, `envelope.py` |
 | **OCT** | 2-class model, spacing in working voxels, radii 6 / 12 / 24 (AMD) and 4 / 8 / 16 (DME), 120 epochs, warm-up 20, min surface points 32 | | `oct_data.py` (`OCT_CFG`) |
-| **PET test** | subset n = 30 (seed 0), liver ROI margin 80 mm | | `pet_data.py` (`PET_CFG`) |
-| **Baselines** | 50 epochs × 55 iterations; focal γ 3, LS 0.1, SVLS σ 2, MbLS 0.1 / m 10, NACL 0.1, boundary weight 0.05 | | `baselines.py` (`HP`) |
+| **PET test** | subset n = 30 , liver ROI margin 80 mm | | `pet_data.py` (`PET_CFG`) |
+| **Baselines** | 100 epochs × 105 iterations; focal γ 3, LS 0.1, SVLS σ 2, MbLS 0.1 / m 10, NACL 0.1, boundary weight 0.05 | | `baselines.py` (`HP`) |
 
 ## 05 · Training
 
