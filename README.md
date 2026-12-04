@@ -36,7 +36,7 @@ Datasets and preprocessing are documented in [DATA.md](DATA.md).
 - **Joint objective.** For the first epochs only the segmentation loss is used (warm-up); then
 
 ```math
-\mathcal{L} = \mathcal{L}_{\mathrm{Dice+CE}} + \lambda\,\mathcal{L}_{\mathrm{SURGE}}, \qquad \lambda = 10
+\mathcal{L} = \mathcal{L}_{\mathrm{Dice+CE}} + \lambda\,\mathcal{L}_{\mathrm{SURGE}}
 ```
 
 
