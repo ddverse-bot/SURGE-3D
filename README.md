@@ -1,11 +1,10 @@
 # SURGE-3D
 
-[![smoke](../../actions/workflows/smoke.yml/badge.svg)](../../actions/workflows/smoke.yml)
 
 ## 01 · Introduction
 
 **SURGE-3D** is a boundary-uncertainty regulariser for 3D medical image segmentation, with the full experiment code (training,
-evaluation, ablations, external tests). A 3D U-Net is trained on **MSD Task03 Liver CT**
+evaluation, ablations, external tests) runnable in GitHub Codespaces and Docker. A 3D U-Net is trained on **MSD Task03 Liver CT**
 and tested on **AMOS CT** and **AMOS MRI**; further studies cover hyperparameter sensitivity, in-domain baselines, SURGE ablations,
 3D OCT (AMD / DME) and an FDG-PET/CT external test.
 
@@ -25,7 +24,8 @@ network and no test-time cost. Datasets and preprocessing are documented in [DAT
 ### Method at a glance
 
 <p align="center">
- <img width="1998" height="1125" alt="image" src="https://github.com/user-attachments/assets/e69999a4-f669-447d-9a67-dab62e4eee25" />
+  <img width="1998" height="1125" alt="image" src="https://github.com/user-attachments/assets/8c75d6de-5bcd-45e0-abbb-d69863dd1457" />
+
 </p>
 
 *Top: input volume → 3D U-Net → segmentation branch (CE + Dice) and SURGE branch (uncertainty, smoothing, surface sampling, multiscale neighbourhoods, concentration statistics, envelope), trained jointly after a segmentation warm-up. Bottom (b): the geometric motivation, step by step.*
@@ -37,74 +37,61 @@ network and no test-time cost. Datasets and preprocessing are documented in [DAT
   detached; gradients flow only through the predicted uncertainty values.
 - **Joint objective.** For the first epochs only the segmentation loss is used (warm-up); then
 
-$$\mathcal{L} = \mathcal{L}_{\text{Dice+CE}} + \lambda\,\mathcal{L}_{\text{SURGE}},\qquad \lambda = 10 .$$
+```math
+\mathcal{L} = \mathcal{L}_{\mathrm{Dice+CE}} + \lambda\,\mathcal{L}_{\mathrm{SURGE}}, \qquad \lambda = 10
+```
 
-Naming used in the code: **E1** = baseline trained with Dice + CE only (used solely, inference only, to fit the envelope);
-**E2** = the SURGE model trained and evaluated in this repo.
 
 ## 03 · Methodology
 
-### Technical formulation (per sample, per foreground class $c$; implemented in `src/surge3d/surge.py`)
+### Technical formulation
 
-1. **Predictive uncertainty estimation.** With $p_c(v)$ the softmax probability of class $c$ at voxel $v$, the normalised binary entropy
-   $U_c(v) = -\big(p_c\log p_c + (1-p_c)\log(1-p_c)\big)/\log 2 \in [0,1]$. It is averaged over a cubic *boundary tube* of half-width $w$
-   voxels (default 2) to give $\bar U_c$, which makes the signal robust to one-voxel boundary jitter.
-2. **Multiscale surface extraction.** The predicted mask $M_c=\{\arg\max p = c\}$; its surface is $M_c \setminus \text{erode}(M_c)$ with a
-   3×3×3 structuring element (volume borders are not counted as surface). If the surface has fewer than `min_pts` voxels (64) the class is skipped.
-3. **Surface voxel sampling.** If the surface has more than $K$ voxels (default 1024) a uniform random subset of $K$ voxels is used, so
-   every sample carries equal surface area.
-4. **Physical-space Euclidean neighbourhoods.** Sampled voxel indices are scaled by the voxel spacing (2 mm) and pairwise Euclidean
-   distances are computed in mm. For each sample $i$ and each radius $r_s$ (liver 15 / 30 / 60 mm, tumour 5 / 10 / 20 mm) the patch
-   $\mathcal N_i^{s}=\{j:\ \|x_i-x_j\|\le r_s\}$.
-5. **Surface-area fraction and uncertainty concentration.** For each patch
-   $$\alpha_{i,s}=\frac{|\mathcal N_i^{s}|}{K},\qquad q_{i,s}=\frac{\sum_{j\in\mathcal N_i^{s}}\bar U_c(x_j)}{\sum_{j}\bar U_c(x_j)} ,$$
-   i.e. the fraction of surface area a patch covers and the fraction of total boundary-uncertainty mass it contains. If uncertainty were spread
-   evenly, $q\approx\alpha$.
-6. **Empirical concentration envelope.** From the baseline E1, collect $(\alpha,q)$ pairs on training/validation patches and fit, in log-log space,
-   the upper quantile (default 0.95) of $q$ in ten bins of $\alpha$ (bins with at least 20 pairs): $b(\alpha)=C_0\,\alpha^{\beta}$, with $C_0\le 1$ and
-   $\beta\in[0.05,3]$. One envelope per class; it is **frozen** during E2 training.
-7. **SURGE regularisation loss.** A squared hinge on every patch, averaged over patches and scales and summed over classes:
+Per sample and per foreground class $`c`$ (liver, tumour); implemented in `src/surge3d/surge.py`. The equations are collected below the list.
 
-$$\mathcal{L}_{\text{SURGE}}=\frac1B\sum_{b}\ \sum_{c\in\{\text{liver},\text{tumour}\}}\ \frac1S\sum_{s=1}^{S}\ \operatorname{mean}_i\ \big[\operatorname{ReLU}\big(q_{i,s}-C_{0}^{(c)}\alpha_{i,s}^{\beta^{(c)}}\big)\big]^2 .$$
+1. **Predictive uncertainty estimation.** $`p_c(v)`$ is the softmax probability of class $`c`$ at voxel $`v`$; the uncertainty is the normalised binary
+   entropy $`U_c(v)\in[0,1]`$ (Eq. 1). It is averaged over a cubic *boundary tube* of half-width $`w`$ voxels (default 2) to give $`\bar U_c`$, which makes
+   the signal robust to one-voxel boundary jitter.
+2. **Multiscale surface extraction.** The predicted mask is $`M_c=\{\arg\max p = c\}`$; its surface is $`M_c`$ minus its erosion with a 3×3×3 element
+   (volume borders are not counted as surface). If the surface has fewer than `min_pts` voxels (64) the class is skipped.
+3. **Surface voxel sampling.** If the surface has more than $`K`$ voxels (default 1024), a uniform random subset of $`K`$ voxels is used, so every sample
+   carries equal surface area. Sampling and neighbourhoods are detached from the gradient.
+4. **Physical-space Euclidean neighbourhoods.** Sampled voxel indices are scaled by the voxel spacing (2 mm) and pairwise Euclidean distances are
+   computed in mm. For each sample $`i`$ and each radius $`r_s`$ (liver 15 / 30 / 60 mm, tumour 5 / 10 / 20 mm) the patch $`\mathcal{N}_i^{s}`$ contains all
+   samples within distance $`r_s`$ of sample $`i`$.
+5. **Surface-area fraction and uncertainty concentration.** $`\alpha_{i,s}`$ is the fraction of surface samples inside patch $`\mathcal{N}_i^{s}`$ (its share of surface
+   area) and $`q_{i,s}`$ the share of the total boundary-uncertainty mass it contains (Eq. 2). If uncertainty were spread evenly, $`q\approx\alpha`$.
+6. **Empirical concentration envelope.** From the baseline E1, collect $`(\alpha,q)`$ pairs on training/validation patches and fit, in log-log space, the upper
+   quantile (default 0.95) of $`q`$ in ten bins of $`\alpha`$ (bins with at least 20 pairs), giving $`b(\alpha)=C_0\,\alpha^{\beta}`$ with $`C_0\le 1`$ and
+   $`\beta\in[0.05,3]`$ (Eq. 3). One envelope per class; it is **frozen** during E2 training.
+7. **SURGE regularisation loss.** A squared hinge on every patch, averaged over patches and scales and summed over classes (Eq. 4).
+
+**Eq. 1: uncertainty**
+```math
+U_c(v) = -\frac{p_c(v)\log p_c(v) + \left(1-p_c(v)\right)\log\left(1-p_c(v)\right)}{\log 2}
+```
+
+**Eq. 2: area fraction and uncertainty concentration**
+```math
+\alpha_{i,s} = \frac{\left|\mathcal{N}_i^{s}\right|}{K}, \qquad
+q_{i,s} = \frac{\sum_{j \in \mathcal{N}_i^{s}} \bar{U}_c(x_j)}{\sum_{j=1}^{K} \bar{U}_c(x_j)}
+```
+
+**Eq. 3: frozen envelope**
+```math
+b(\alpha) = C_0 \, \alpha^{\beta}
+```
+
+**Eq. 4: SURGE loss**
+```math
+\mathcal{L}_{\mathrm{SURGE}} = \frac{1}{B} \sum_{b=1}^{B} \sum_{c \in \{\mathrm{liver},\, \mathrm{tumour}\}} \frac{1}{S} \sum_{s=1}^{S} \mathrm{mean}_{i} \Big[ \max\big(0,\; q_{i,s} - C_0^{(c)} \, \alpha_{i,s}^{\beta^{(c)}} \big) \Big]^{2}
+```
 
 Variants studied in the ablations (`ablations.py`): single / two scales, geodesic instead of Euclidean patches, radius-based envelope,
 fixed exponent, hard-max and log-sum-exp aggregation, raw (un-normalised) uncertainty mass, and two controls (plain boundary-entropy
 penalty, shuffled envelope).
 
-## 04 · Installation
 
-**Requirements.** Python **3.11**, PyTorch **2.5.1** (CUDA 12.4 build for GPU; CPU works for smoke tests and small evaluations),
-MONAI **1.4.0**, `numpy<2`, nibabel, scipy, scikit-learn, pandas, matplotlib, tifffile, imagecodecs, boto3, remotezip, requests, pytest
-(see `requirements.txt`; PyTorch comes from the Docker base image).
-
-**Option A: GitHub Codespaces (recommended).** *Code → Codespaces → Create codespace on main* builds `.devcontainer/` from the `Dockerfile`.
-Standard Codespaces have no GPU and about 32 GB of disk: use them for smoke tests and for evaluating a few cases on CPU.
-
-```bash
-pip install -e . --no-deps          # only if `import surge3d` fails
-python -m surge3d.cli smoke         # CPU smoke test on synthetic data, a few minutes
-```
-
-**Option B: Docker.**
-```bash
-docker build -t surge3d .
-docker run --rm surge3d                                                         # smoke test
-docker run --gpus all --shm-size=8g -v $PWD:/workspace surge3d python -m surge3d.cli train --seed 0
-# or: docker compose run --rm surge ...    |    docker compose --profile gpu run --rm surge-gpu ...
-```
-
-**Option C: local environment.**
-```bash
-python3.11 -m venv .venv && source .venv/bin/activate
-pip install torch --index-url https://download.pytorch.org/whl/cpu          # or a CUDA build
-pip install -r requirements.txt && pip install -e . --no-deps
-```
-
-**Environment variables** (keep out of git; use Codespaces secrets): `AMOS_URL` (AMOS22 archive), `OCT_URL` or `OCT_ARTICLE_ID` + `OCT_FILE_ID`,
-`PET_BUCKET` (+ optional `PET_REGION`), `SURGE_ROOT` (alternate root for data / cache / results).
-
-
-## 05 · Configuration
+## 04 · Configuration
 
 There are no YAML files: defaults live in Python dictionaries and most can be overridden from the command line.
 
@@ -122,7 +109,7 @@ There are no YAML files: defaults live in Python dictionaries and most can be ov
 | **PET test** | subset n = 30 (seed 0), liver ROI margin 80 mm | | `pet_data.py` (`PET_CFG`) |
 | **Baselines** | 50 epochs × 55 iterations; focal γ 3, LS 0.1, SVLS σ 2, MbLS 0.1 / m 10, NACL 0.1, boundary weight 0.05 | | `baselines.py` (`HP`) |
 
-## 06 · Training
+## 05 · Training
 
 All training is resumable: re-run the same command and it continues from `last.pt`.
 
@@ -148,8 +135,9 @@ python -m surge3d.cli train --seed 0 --epochs 100  # explicit epochs
   python -m surge3d.cli baselines-run                  # 7 in-domain baselines, 3 seeds
   python -m surge3d.cli oct-train --lams 10            # AMD and DME models
   ```
-  
-## 07 · Evaluation
+
+
+## 06 · Evaluation
 
 ```bash
 export AMOS_URL='<link to the AMOS22 archive>'                       # not stored in the repo
@@ -172,7 +160,7 @@ python -m surge3d.cli eval --sets amos_ct amos_mri msd_test           # full eva
 - **Outputs.** `results/per_case_metrics.csv`, `results/summary_mean_std.csv`, `results/qualitative_*.png`; `results/pet/`, `results/oct/`.
 - **Notes and limitations.** The baseline losses (Focal, LS, SVLS, MbLS, NACL, boundary) are re-implementations from the papers' descriptions and NACL is a reconstruction: verify against official code before publishing. Sensitivity and ablations use one seed and one split (differences of about 0.5 Dice are within noise). AMOS HD95 can be inflated by false positives on non-liver organs (no connected-component post-processing). OCT patient ids are inferred from file names, so check for patient leakage (see DATA.md). PET results use a liver-ROI crop and CT-derived labels.
 
-## 08 · Repository Structure
+## 07 · Repository Structure
 
 ```
 SURGE-3D/
@@ -209,5 +197,3 @@ SURGE-3D/
   Run `pytest -q -s` for the complete suite (also run by GitHub Actions).
 - **Checkpoints and outputs.** Weights in `checkpoints/`, frozen envelope in `envelope/`, split ids in `splits/`, metrics and figures in
   `results/` and the experiment folders above. Data and caches (`data/`, `cache/`) are never committed.
-
-
