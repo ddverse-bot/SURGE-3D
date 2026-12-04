@@ -186,7 +186,6 @@ SURGE-3D/
 ├── checkpoints/E2_s0/        best.pt, log.json (committed); last.pt git-ignored
 ├── splits/                   split_105_13_13.json (and oct/ splits)
 ├── envelope/                 env_s0.json (frozen SURGE envelope)
-└── results/ sensitivity/ baselines/ ablations/    outputs (CSV, LaTeX, figures; .pt files git-ignored)
 ```
 
 - **Configuration files.** Defaults are in `config.py`, `oct_data.py` (`OCT_CFG`), `pet_data.py` (`PET_CFG`), `baselines.py` (`HP`) and
