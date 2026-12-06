@@ -127,6 +127,4 @@ code runs end to end on CPU, including GitHub Actions. They contain no patient d
 
 ---
 
-- Keep `AMOS_URL`, `OCT_URL` / `OCT_ARTICLE_ID` / `OCT_FILE_ID` and `PET_BUCKET` in environment variables or Codespaces secrets.
-- Check each dataset's licence before sharing derived images; several are non-commercial (for example the AutoPET portion of ENHANCE.PET).
-- The committed split and envelope files contain only case ids and two numbers per class; the committed checkpoint contains only model weights.
+
