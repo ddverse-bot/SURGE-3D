@@ -1,0 +1,152 @@
+
+\subsection{Physical-Space Coordinates}
+
+Let the sampled surface contain $K$ points,
+\begin{equation}
+    \mathcal{S}_{K,c}
+    =
+    \{\mathbf{x}_1,\ldots,\mathbf{x}_K\}.
+\end{equation}
+
+The implementation represents voxel coordinates in physical
+space using the image spacing. For isotropic spacing $s$,
+a voxel index $\mathbf{v}_i$ is mapped to
+\begin{equation}
+    \mathbf{x}_i=s\mathbf{v}_i.
+\end{equation}
+
+Consequently, distances and neighbourhood radii are measured
+in millimetres.
+
+\subsection{Euclidean Surface Neighbourhoods}
+
+For a sampled surface point $\mathbf{x}_i$ and a physical
+radius $r>0$, define its local neighbourhood as
+\begin{equation}
+    \mathcal{N}_i(r)
+    =
+    \left\{
+    \mathbf{x}_j\in\mathcal{S}_{K,c}:
+    \|\mathbf{x}_j-\mathbf{x}_i\|_2\leq r
+    \right\}.
+\end{equation}
+
+This neighbourhood contains the sampled surface points
+lying within a Euclidean ball of radius $r$ centred at
+$\mathbf{x}_i$.
+
+The pairwise distance matrix is
+\begin{equation}
+    D_{ij}
+    =
+    \|\mathbf{x}_i-\mathbf{x}_j\|_2.
+\end{equation}
+
+The neighbourhood membership matrix at scale $r$ is
+\begin{equation}
+    N_{ij}(r)
+    =
+    \begin{cases}
+    1, & D_{ij}\leq r,\\
+    0, & D_{ij}>r.
+    \end{cases}
+\end{equation}
+
+Thus, each row of $N(r)$ describes the local neighbourhood
+of one sampled surface point.
+
+\subsection{Relative Neighbourhood Size}
+
+To characterise the size of a local neighbourhood relative
+to the sampled surface, define
+\begin{equation}
+    \alpha_i(r)
+    =
+    \frac{|\mathcal{N}_i(r)|}{K}.
+\end{equation}
+
+Equivalently, using the membership matrix,
+\begin{equation}
+    \alpha_i(r)
+    =
+    \frac{1}{K}
+    \sum_{j=1}^{K}N_{ij}(r).
+\end{equation}
+
+The quantity $\alpha_i(r)\in[0,1]$ represents the fraction
+of sampled surface points contained in the neighbourhood
+of $\mathbf{x}_i$.
+
+A small value indicates that the neighbourhood contains
+a relatively small fraction of the sampled surface, whereas
+a larger value indicates a more spatially extensive patch.
+
+\subsection{Multiscale Neighbourhood Construction}
+
+SURGE-3D evaluates local neighbourhoods at multiple
+physical radii.
+
+For the configurations used in the implementation, the
+radii are class-dependent:
+\begin{equation}
+    \mathcal{R}_c =
+    \begin{cases}
+    \{15,30,60\}\ \mathrm{mm}, & c=\text{liver},\\
+    \{5,10,20\}\ \mathrm{mm}, & c=\text{tumour}.
+    \end{cases}
+\end{equation}
+
+For every radius $r\in\mathcal{R}_c$, a separate
+neighbourhood membership matrix $N(r)$ and relative
+neighbourhood size $\alpha_i(r)$ are computed.
+
+This provides a collection of local geometric observations
+at different spatial scales.
+
+\subsection{Surface Sampling}
+
+Let $n$ denote the number of available boundary voxels
+for a predicted class.
+
+If $n>K$, the implementation uniformly samples $K$
+points from the available surface voxels. If $n\leq K$,
+all available surface points are retained.
+
+The default training configuration uses
+\begin{equation}
+    K=1024.
+\end{equation}
+
+The sampling procedure is performed without gradient
+tracking. The resulting neighbourhood geometry is therefore
+treated as fixed during the uncertainty regularization
+calculation.
+
+\subsection{Optional Normalized-Radius Coordinate}
+
+The implementation also supports expressing a physical
+radius relative to an estimated characteristic surface
+radius.
+
+Let $A_c$ denote the approximate surface area, estimated
+from the number of boundary voxels $n$ and isotropic
+spacing $s$:
+\begin{equation}
+    A_c \approx n s^2.
+\end{equation}
+
+A characteristic radius is then defined by
+\begin{equation}
+    R_c =
+    \sqrt{\frac{A_c}{4\pi}}.
+\end{equation}
+
+The dimensionless radius coordinate is
+\begin{equation}
+    x(r)=\frac{r}{R_c}.
+\end{equation}
+
+This coordinate is available as an alternative to
+$\alpha_i(r)$ in the implementation. The default
+area-based SURGE configuration uses $\alpha_i(r)$
+as its concentration-envelope input.
