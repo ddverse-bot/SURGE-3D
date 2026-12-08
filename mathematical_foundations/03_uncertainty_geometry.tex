@@ -1,0 +1,123 @@
+
+\subsection{Predictive Probability Field}
+
+Let $p_c(\mathbf{v})\in[0,1]$ denote the predicted
+probability of class $c$ at voxel $\mathbf{v}$.
+
+For each foreground class, the model produces a spatial
+probability field over the volumetric image domain.
+
+SURGE-3D uses this probability field to construct a
+voxel-wise measure of predictive uncertainty.
+
+\subsection{Normalized Binary Predictive Entropy}
+
+For a foreground class $c$, define the binary predictive
+entropy at voxel $\mathbf{v}$ as
+\begin{equation}
+    U_c(\mathbf{v})
+    =
+    -\frac{
+    p_c(\mathbf{v})\log p_c(\mathbf{v})
+    +
+    (1-p_c(\mathbf{v}))
+    \log(1-p_c(\mathbf{v}))
+    }{\log 2}.
+\end{equation}
+
+The normalization by $\log 2$ ensures that
+\begin{equation}
+    0\leq U_c(\mathbf{v})\leq 1.
+\end{equation}
+
+The entropy is small when the prediction is confident,
+that is, when $p_c(\mathbf{v})$ is close to zero or one.
+It reaches its maximum when
+\begin{equation}
+    p_c(\mathbf{v})=\frac{1}{2},
+\end{equation}
+corresponding to maximum binary predictive uncertainty.
+
+For numerical stability, probabilities are clamped to
+the interval
+\begin{equation}
+    [\epsilon,1-\epsilon],
+\end{equation}
+where the implementation uses $\epsilon=10^{-7}$.
+
+\subsection{Local Spatial Smoothing}
+
+The voxel-wise entropy field may contain spatially
+irregular variations. To obtain a locally smoothed
+uncertainty field, SURGE-3D applies three-dimensional
+average pooling.
+
+Let $w$ denote the pooling half-width. The smoothed
+uncertainty at voxel $\mathbf{v}$ is
+\begin{equation}
+    \overline{U}_c(\mathbf{v})
+    =
+    \frac{1}{|\mathcal{W}(\mathbf{v})|}
+    \sum_{\mathbf{z}\in\mathcal{W}(\mathbf{v})}
+    U_c(\mathbf{z}),
+\end{equation}
+where $\mathcal{W}(\mathbf{v})$ is the local cubic
+window centred at $\mathbf{v}$.
+
+For the default configuration,
+\begin{equation}
+    w=2,
+    \qquad
+    |\mathcal{W}|=5^3
+\end{equation}
+away from the volume boundaries.
+
+At volume boundaries, the average is computed using
+the valid voxels in the window rather than treating
+padded locations as additional observations.
+
+\subsection{Uncertainty on the Sampled Surface}
+
+Let the sampled surface points be indexed by
+$i=1,\ldots,K$.
+
+The smoothed uncertainty associated with sampled
+surface point $\mathbf{x}_i$ is denoted by
+\begin{equation}
+    u_i
+    =
+    \overline{U}_c(\mathbf{x}_i).
+\end{equation}
+
+The total sampled boundary-uncertainty mass is
+\begin{equation}
+    T_c
+    =
+    \sum_{j=1}^{K}u_j+\epsilon_T,
+\end{equation}
+where the implementation uses
+\begin{equation}
+    \epsilon_T=10^{-8}
+\end{equation}
+for numerical stability.
+
+This quantity provides the normalization used to
+measure how much uncertainty mass is contained in
+each local surface neighbourhood.
+
+\subsection{Interpretation}
+
+The uncertainty field is defined over the full
+three-dimensional volume, but its contribution to
+the SURGE regularizer is evaluated at sampled
+predicted-boundary locations.
+
+Consequently, the framework focuses on the spatial
+distribution of predictive uncertainty around
+anatomical surfaces rather than simply measuring
+uncertainty over the entire volume.
+
+The geometric sampling and neighbourhood construction
+are treated as non-differentiable operations, whereas
+the uncertainty values retain their dependence on
+the predicted probabilities.
