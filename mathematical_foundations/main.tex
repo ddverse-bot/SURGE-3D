@@ -1,0 +1,85 @@
+
+\documentclass[11pt,a4paper]{article}
+
+% ------------------------------------------------
+% Packages
+% ------------------------------------------------
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{microtype}
+
+% ------------------------------------------------
+% Document information
+% ------------------------------------------------
+\title{\textbf{Mathematical Formulations of SURGE-3D}\\
+\large Multiscale Geometric Regularization of Uncertainty
+Concentration on Volumetric Anatomical Surfaces}
+
+
+
+% ------------------------------------------------
+% Mathematical notation
+% ------------------------------------------------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\OmegaDomain}{\Omega}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\SURGE}{\mathcal{L}_{\mathrm{SURGE}}}
+
+% ------------------------------------------------
+% Document
+% ------------------------------------------------
+\begin{document}
+
+\maketitle
+
+\begin{Overview}
+SURGE-3D investigates the spatial organisation of predictive
+uncertainty around three-dimensional anatomical surfaces.
+This document develops the mathematical foundations of its
+geometric representation, local neighbourhood construction,
+uncertainty quantification, concentration-envelope estimation,
+and multiscale regularization objective.
+\end{Overview}
+
+\tableofcontents
+\newpage
+
+\section{Introduction}
+
+The mathematical formulation of SURGE-3D is organised around
+the relationship between anatomical surface geometry and the
+spatial distribution of predictive uncertainty.
+
+Rather than treating uncertainty only as a global scalar
+quantity, the framework examines how uncertainty is distributed
+within local surface neighbourhoods across multiple physical
+scales.
+
+\section{Geometric Setup}
+\input{sections/01_geometric_setup}
+
+\section{Local Neighbourhoods}
+\input{sections/02_local_neighbourhoods}
+
+\section{Uncertainty Geometry}
+\input{sections/03_uncertainty_geometry}
+
+\section{Concentration Envelope}
+\input{sections/04_concentration_envelope}
+
+\section{SURGE Regularization}
+\input{sections/05_surge_regularization}
+
+\bibliographystyle{plain}
+
+\end{document}
