@@ -1,0 +1,211 @@
+
+\subsection{Local Uncertainty Concentration}
+
+Recall the sampled surface
+\begin{equation}
+    \mathcal{S}_{K,c}
+    =
+    \{\mathbf{x}_1,\ldots,\mathbf{x}_K\},
+\end{equation}
+and the smoothed uncertainty values
+\begin{equation}
+    u_i=\overline{U}_c(\mathbf{x}_i).
+\end{equation}
+
+For a neighbourhood centred at $\mathbf{x}_i$ with
+radius $r$, define its uncertainty concentration as
+\begin{equation}
+    q_i(r)
+    =
+    \frac{
+    \displaystyle\sum_{j=1}^{K}N_{ij}(r)u_j
+    }{
+    \displaystyle\sum_{j=1}^{K}u_j+\epsilon_T
+    }.
+\end{equation}
+
+Here, $N_{ij}(r)$ is the neighbourhood membership
+indicator and $\epsilon_T$ is a small numerical
+stability constant.
+
+The quantity $q_i(r)$ measures the fraction of the
+total sampled boundary-uncertainty mass contained
+within the local neighbourhood.
+
+A large value of $q_i(r)$ indicates that a substantial
+fraction of the total uncertainty is concentrated
+inside that neighbourhood.
+
+\subsection{Geometric Reference}
+
+The relative neighbourhood size is
+\begin{equation}
+    \alpha_i(r)
+    =
+    \frac{|\mathcal{N}_i(r)|}{K}.
+\end{equation}
+
+This provides a geometric reference for interpreting
+the uncertainty concentration.
+
+For example, a neighbourhood containing a small
+fraction of the sampled surface but accounting for
+a large fraction of the total uncertainty mass
+exhibits disproportionately high uncertainty
+concentration.
+
+The pair
+\begin{equation}
+    \big(\alpha_i(r),q_i(r)\big)
+\end{equation}
+therefore describes the relationship between local
+geometric extent and local uncertainty mass.
+
+\subsection{Empirical Concentration Envelope}
+
+SURGE-3D models the expected upper concentration
+behaviour using a power-law envelope:
+\begin{equation}
+    b_c(\alpha)
+    =
+    C_{0,c}\alpha^{\beta_c},
+\end{equation}
+where $C_{0,c}$ and $\beta_c$ are class-dependent
+parameters.
+
+The envelope provides a reference upper bound for
+local uncertainty concentration as a function of
+relative neighbourhood size.
+
+The parameters are estimated empirically from
+concentration observations collected using the
+baseline model.
+
+\subsection{Log--Log Parameter Estimation}
+
+Given baseline observations
+\begin{equation}
+    \mathcal{D}_c
+    =
+    \left\{
+    (\alpha_n,q_n)
+    \right\}_{n=1}^{N_c},
+\end{equation}
+the estimation procedure first transforms the
+observations into logarithmic coordinates:
+\begin{equation}
+    X_n=\log(\alpha_n),
+    \qquad
+    Y_n=\log(q_n+\epsilon).
+\end{equation}
+
+The observations are divided into ten bins along
+the $X$ axis.
+
+For each bin containing at least twenty observations,
+the mean log-scale neighbourhood size and the
+upper empirical uncertainty-concentration quantile
+are computed:
+\begin{equation}
+    \overline{X}_k
+    =
+    \frac{1}{|\mathcal{I}_k|}
+    \sum_{n\in\mathcal{I}_k}X_n,
+\end{equation}
+\begin{equation}
+    Y_k
+    =
+    \log\left(
+    Q_{0.95}
+    \left(
+    \{q_n:n\in\mathcal{I}_k\}
+    \right)
+    +\epsilon
+    \right),
+\end{equation}
+where $\mathcal{I}_k$ denotes the observations
+assigned to bin $k$ and $Q_{0.95}$ denotes the
+95th empirical quantile.
+
+A linear model is fitted to the resulting binned
+points:
+\begin{equation}
+    Y_k
+    \approx
+    \log C_{0,c}
+    +
+    \beta_c\overline{X}_k.
+\end{equation}
+
+Equivalently,
+\begin{equation}
+    (\log C_{0,c},\beta_c)
+    =
+    \underset{a,b}{\operatorname{argmin}}
+    \sum_k
+    \left(
+    Y_k-a-b\overline{X}_k
+    \right)^2.
+\end{equation}
+
+The fitted parameters are constrained in the
+implementation by
+\begin{equation}
+    C_{0,c}\leq 1,
+    \qquad
+    0.05\leq\beta_c\leq3.
+\end{equation}
+
+If fewer than three valid bins are available,
+the implementation uses the fallback parameters
+\begin{equation}
+    C_{0,c}=1,
+    \qquad
+    \beta_c=1.
+\end{equation}
+
+\subsection{Frozen Reference Envelope}
+
+The estimated envelope is obtained from the
+baseline concentration observations and then
+stored for subsequent regularized training.
+
+Its parameters are held fixed during the
+regularization stage.
+
+This separates the estimation of the reference
+concentration behaviour from the optimization
+of the segmentation model.
+
+\subsection{Uniform Reference and Excess Concentration}
+
+For an idealized uniform distribution of uncertainty
+mass over the sampled surface, the fraction of
+uncertainty contained in a neighbourhood would
+correspond to its relative size:
+\begin{equation}
+    q_{\mathrm{uniform}}(\alpha)=\alpha.
+\end{equation}
+
+The empirical envelope provides a data-derived
+reference rather than requiring the actual
+concentration behaviour to follow this idealized
+uniform relationship.
+
+The excess concentration above the envelope is
+defined as
+\begin{equation}
+    e_i(r)
+    =
+    \max\left(
+    0,\,
+    q_i(r)-b_c(\alpha_i(r))
+    \right).
+\end{equation}
+
+Thus, only concentration values exceeding the
+empirical reference envelope produce a positive
+excess.
+
+This excess quantity is the basis of the
+SURGE-3D regularization objective.
