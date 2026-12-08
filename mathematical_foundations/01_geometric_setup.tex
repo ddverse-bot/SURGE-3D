@@ -1,0 +1,99 @@
+
+\subsection{Three-Dimensional Image Domain}
+
+Let the input volumetric medical image be defined over a
+three-dimensional spatial domain
+
+\begin{equation}
+    \Omega \subset \mathbb{R}^{3}.
+\end{equation}
+
+Each spatial location is represented by a coordinate
+\begin{equation}
+    \mathbf{x} = (x_1,x_2,x_3) \in \Omega.
+\end{equation}
+
+The image is represented by a scalar-valued function
+\begin{equation}
+    I : \Omega \rightarrow \mathbb{R},
+\end{equation}
+where $I(\mathbf{x})$ denotes the intensity at location
+$\mathbf{x}$.
+
+\subsection{Predicted Anatomical Regions}
+
+Consider a segmentation model that predicts a probability
+distribution over $C$ classes at every voxel.
+
+For class $c$, let
+\begin{equation}
+    p_c(\mathbf{x}) \in [0,1]
+\end{equation}
+denote the predicted probability of class $c$ at location
+$\mathbf{x}$.
+
+The corresponding predicted binary region is denoted by
+\begin{equation}
+    \widehat{M}_c
+    =
+    \left\{
+    \mathbf{x}\in\Omega :
+    \widehat{y}(\mathbf{x})=c
+    \right\},
+\end{equation}
+where $\widehat{y}(\mathbf{x})$ is the predicted class label.
+
+\subsection{Anatomical Surface Representation}
+
+The boundary of the predicted region is defined as
+\begin{equation}
+    S_c = \partial \widehat{M}_c.
+\end{equation}
+
+Here, $S_c$ represents the three-dimensional anatomical
+surface associated with class $c$.
+
+To obtain a finite representation for subsequent geometric
+operations, consider a set of $K$ sampled surface points:
+
+\begin{equation}
+    \mathcal{S}_{K,c}
+    =
+    \left\{
+    \mathbf{x}_1,\mathbf{x}_2,\ldots,\mathbf{x}_K
+    \right\}
+    \subset S_c.
+\end{equation}
+
+Each sampled point is associated with a physical-space
+coordinate.
+
+\subsection{Physical-Space Distance}
+
+For two sampled surface points $\mathbf{x}_i$ and
+$\mathbf{x}_j$, their Euclidean distance is
+
+\begin{equation}
+    d(\mathbf{x}_i,\mathbf{x}_j)
+    =
+    \left\|
+    \mathbf{x}_i-\mathbf{x}_j
+    \right\|_2.
+\end{equation}
+
+This distance provides the geometric basis for constructing
+local surface neighbourhoods.
+
+Using physical-space coordinates allows neighbourhood
+scales to be expressed in millimetres rather than relying
+only on voxel distances.
+
+\subsection{Geometric Interpretation}
+
+The central geometric object in SURGE-3D is therefore
+the sampled anatomical surface $\mathcal{S}_{K,c}$.
+
+The subsequent sections use this representation to define
+local neighbourhoods, quantify uncertainty over those
+neighbourhoods, and study how uncertainty concentration
+varies with spatial scale.
