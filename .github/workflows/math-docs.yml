@@ -19,8 +19,8 @@ jobs:
       - name: Compile LaTeX document
         uses: xu-cheng/latex-action@v3
         with:
-          root_file: mathematical_foundations/main.tex
-          working_directory: .
+          root_file: main.tex
+          working_directory: mathematical_foundations
           latexmk_use_xelatex: false
 
       - name: Upload compiled PDF
@@ -28,3 +28,4 @@ jobs:
         with:
           name: SURGE-3D-Mathematical-Documentation
           path: mathematical_foundations/main.pdf
+
