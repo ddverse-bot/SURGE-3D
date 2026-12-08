@@ -1,0 +1,247 @@
+
+\subsection{Excess Uncertainty Concentration}
+
+For a sampled surface point $\mathbf{x}_i$ and
+neighbourhood scale $r$, let
+\begin{equation}
+    q_i(r)
+\end{equation}
+denote the fraction of total sampled boundary-uncertainty
+mass contained within its neighbourhood.
+
+Let the empirical concentration envelope be
+\begin{equation}
+    b_c(\alpha)
+    =
+    C_{0,c}\alpha^{\beta_c},
+\end{equation}
+where $C_{0,c}$ and $\beta_c$ are estimated from
+baseline concentration observations and remain fixed
+during regularized training.
+
+The excess concentration is defined by
+\begin{equation}
+    e_i(r)
+    =
+    \max\left(
+    0,\,
+    q_i(r)-b_c(\alpha_i(r))
+    \right).
+\end{equation}
+
+This expression penalizes only those neighbourhoods
+whose uncertainty concentration exceeds the
+class-specific empirical reference envelope.
+
+\subsection{Squared Hinge Penalty}
+
+To obtain a differentiable penalty with respect to
+the uncertainty concentration, SURGE-3D employs
+a squared hinge function:
+\begin{equation}
+    \ell_i(r)
+    =
+    \left[
+    \max\left(
+    0,\,
+    q_i(r)-b_c(\alpha_i(r))
+    \right)
+    \right]^2.
+\end{equation}
+
+The penalty is zero whenever the observed
+concentration remains below the reference envelope.
+
+For observations above the envelope, the penalty
+increases quadratically with the excess concentration.
+
+\subsection{Multiscale Regularization}
+
+Let $\mathcal{R}_c$ denote the set of physical
+neighbourhood radii associated with class $c$.
+
+For each scale $r\in\mathcal{R}_c$, define the
+mean patch penalty
+\begin{equation}
+    L_{c,r}
+    =
+    \frac{1}{K}
+    \sum_{i=1}^{K}\ell_i(r).
+\end{equation}
+
+The implementation assigns equal weight to
+the neighbourhood scales:
+\begin{equation}
+    \omega_r
+    =
+    \frac{1}{|\mathcal{R}_c|}.
+\end{equation}
+
+The class-specific regularization term is therefore
+\begin{equation}
+    L_c^{\mathrm{SURGE}}
+    =
+    \sum_{r\in\mathcal{R}_c}
+    \omega_r L_{c,r}.
+\end{equation}
+
+For a batch containing $B$ volumetric samples,
+the complete regularization objective is
+\begin{equation}
+    \mathcal{L}_{\mathrm{SURGE}}
+    =
+    \frac{1}{B}
+    \sum_{b=1}^{B}
+    \sum_{c\in\mathcal{C}_{\mathrm{fg}}}
+    \sum_{r\in\mathcal{R}_c}
+    \omega_r
+    \frac{1}{K_{b,c}}
+    \sum_{i=1}^{K_{b,c}}
+    \ell_{b,c,i}(r),
+\end{equation}
+where $\mathcal{C}_{\mathrm{fg}}$ denotes the
+foreground classes and $K_{b,c}$ is the number
+of sampled surface points for the corresponding
+sample and class.
+
+Samples with fewer than the prescribed minimum
+number of surface points are skipped for that
+class. The batch-level objective is still normalized
+by the batch size.
+
+\subsection{Total Segmentation Objective}
+
+Let $\mathcal{L}_{\mathrm{seg}}$ denote the
+segmentation objective, combining the Dice and
+cross-entropy losses.
+
+The total training objective is
+\begin{equation}
+    \boxed{
+    \mathcal{L}_{\mathrm{total}}
+    =
+    \mathcal{L}_{\mathrm{seg}}
+    +
+    \lambda\mathcal{L}_{\mathrm{SURGE}}
+    }
+\end{equation}
+
+The default regularization coefficient is
+\begin{equation}
+    \lambda=10.
+\end{equation}
+
+Thus, the segmentation objective provides the
+primary supervision, while SURGE-3D introduces
+an additional constraint on the spatial
+concentration of predictive uncertainty.
+
+\subsection{Warm-Up Schedule}
+
+The regularization term is not activated from
+the beginning of training.
+
+Let $t$ denote the current training epoch and
+$T_w$ the warm-up duration. The objective is
+\begin{equation}
+    \mathcal{L}(t)
+    =
+    \begin{cases}
+    \mathcal{L}_{\mathrm{seg}},
+    & t<T_w,\\[4pt]
+    \mathcal{L}_{\mathrm{seg}}
+    +\lambda\mathcal{L}_{\mathrm{SURGE}},
+    & t\geq T_w.
+    \end{cases}
+\end{equation}
+
+For the default configuration,
+\begin{equation}
+    T_w=10.
+\end{equation}
+
+This allows the segmentation model to develop
+initial predictions before the uncertainty
+concentration constraint is introduced.
+
+\subsection{Gradient Flow and Geometric Detachment}
+
+An important implementation property is the
+separation between geometric construction and
+uncertainty optimization.
+
+The predicted segmentation is used to identify
+surface voxels and construct physical-space
+neighbourhoods. These operations are performed
+without gradient tracking.
+
+Consequently, the sampled coordinates and
+neighbourhood membership matrices are treated
+as fixed during a regularization calculation.
+
+In contrast, the uncertainty field is computed
+from the predicted probabilities:
+\begin{equation}
+    U_c(\mathbf{v})
+    =
+    -\frac{
+    p_c(\mathbf{v})\log p_c(\mathbf{v})
+    +(1-p_c(\mathbf{v}))
+    \log(1-p_c(\mathbf{v}))
+    }{\log 2}.
+\end{equation}
+
+The local uncertainty values and their
+neighbourhood sums remain differentiable with
+respect to the predicted probabilities.
+
+For a fixed geometric neighbourhood, the
+gradient of the squared hinge penalty with
+respect to its concentration is
+\begin{equation}
+    \frac{\partial \ell_i(r)}{\partial q_i(r)}
+    =
+    \begin{cases}
+    0,
+    & q_i(r)\leq b_c(\alpha_i(r)),\\[4pt]
+    2\left[q_i(r)-b_c(\alpha_i(r))\right],
+    & q_i(r)>b_c(\alpha_i(r)).
+    \end{cases}
+\end{equation}
+
+Therefore, gradients are generated by
+neighbourhoods whose uncertainty concentration
+exceeds the empirical envelope.
+
+The resulting gradients propagate through the
+uncertainty values to the model probabilities,
+while the geometric neighbourhood construction
+and fitted envelope remain fixed.
+
+\subsection{Summary of the Mathematical Objective}
+
+SURGE-3D can be interpreted as a multiscale
+geometric regularization framework with three
+principal components:
+
+\begin{enumerate}
+    \item A physical-space representation of
+    sampled anatomical surfaces and their
+    local neighbourhoods.
+
+    \item A normalized measure of uncertainty
+    concentration within each neighbourhood,
+    compared against an empirically estimated
+    upper concentration envelope.
+
+    \item A squared hinge penalty that discourages
+    uncertainty concentration beyond that
+    reference envelope while preserving the
+    primary segmentation objective.
+\end{enumerate}
+
+The resulting formulation connects local
+surface geometry, predictive uncertainty,
+empirical concentration statistics, and
+gradient-based optimization within a unified
+three-dimensional segmentation framework.
