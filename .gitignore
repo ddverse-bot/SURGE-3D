@@ -10,3 +10,5 @@ checkpoints/**/last.pt
 *.zip
 sensitivity/**/*.pt
 baselines/**/*.pt
+
+.venv/
