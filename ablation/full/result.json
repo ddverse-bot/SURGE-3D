@@ -1,0 +1,1 @@
+{"variant": "full", "source": "E2 checkpoint (evaluated, not retrained)", "dice_liver": 0.9189938398507925, "dice_tumour": 0.20389800315751927, "hd95_liver": 68.40665960903777, "hd95_tumour": 274.6580521058612, "ece_liver": 0.030434972499139033, "ece_tumour": 0.009821982767719489, "viol_rate_liver_area": 0.24846003605769235, "viol_rate_tumour_area": 0.5512100076064085}

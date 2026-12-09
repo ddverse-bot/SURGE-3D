@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering
+\caption{Ablation of the \textsc{surge} regulariser (MSD Liver CT, tumour class, in-domain). $\Delta$ is relative to the full model (area envelope, three scales, Euclidean patches, fitted exponent, mean-of-hinge aggregation). Viol.\ rate (\%) is measured under the common reference envelope. The last two rows are controls. Single seed and split.}
+\label{tab:ablation_tumour}
+\begin{tabular}{l c c c c}
+\toprule
+Variant & $\Delta$Dice \up & $\Delta$HD95 \dn & $\Delta$ECE \dn & Viol.\ rate (\%) \dn \\
+\midrule
+Full model (area envelope) & 0 & 0 & 0 & 55.1 \\
+Fixed exponent $\beta=2$ & +0.014 & -202.90 & -0.004 & 51.6 \\
+Hard max over patches (instead of mean) & -0.032 & +17.26 & +0.005 & 53.1 \\
+Log-sum-exp smooth max over patches ($\tau=50$) & +0.003 & -13.52 & -0.001 & 53.4 \\
+No uncertainty-mass normalisation & 0 & -180.89 & -0.002 & 54.0 \\
+\midrule
+Control: plain boundary-entropy penalty & +0.020 & -185.80 & -0.004 & 48.2 \\
+Control: shuffled envelope & -0.047 & +10.72 & +0.009 & 52.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
