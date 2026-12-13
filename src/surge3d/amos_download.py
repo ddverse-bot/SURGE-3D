@@ -4,6 +4,7 @@ few labelled CT / MRI cases using HTTP range requests (remotezip) instead of the
 import os
 import re
 import subprocess
+from tqdm import tqdm
 from pathlib import Path
 
 from .config import AMOS_FIRST_MRI_ID
@@ -21,18 +22,65 @@ def _labelled(names):
     return {i: (imgs[i], labs[i]) for i in sorted(imgs) if i in labs}
 
 
+
 def download_subset(out_dir, n_ct=5, n_mri=5):
     from remotezip import RemoteZip
-    out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
+
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
     with RemoteZip(AMOS_URL) as z:
         pairs = _labelled(z.namelist())
-        ct = [i for i in pairs if int(i.split("_")[1]) < AMOS_FIRST_MRI_ID][:n_ct]
-        mri = [i for i in pairs if int(i.split("_")[1]) >= AMOS_FIRST_MRI_ID][:n_mri]
-        print(f"fetching {len(ct)} CT + {len(mri)} MRI labelled cases -> {out_dir}")
-        for cid in ct + mri:
-            for member in pairs[cid]:
-                z.extract(member, out_dir)
-    print("done")
+
+        ct = [
+            i for i in pairs
+            if int(i.split("_")[1]) < AMOS_FIRST_MRI_ID
+        ][:n_ct]
+
+        mri = [
+            i for i in pairs
+            if int(i.split("_")[1]) >= AMOS_FIRST_MRI_ID
+        ][:n_mri]
+
+        selected = ct + mri
+        members = [
+            member
+            for cid in selected
+            for member in pairs[cid]
+        ]
+
+        total_bytes = sum(
+            z.getinfo(member).file_size
+            for member in members
+        )
+
+        print(
+            f"Fetching {len(ct)} CT + {len(mri)} MRI "
+            f"labelled cases -> {out_dir}"
+        )
+
+        with tqdm(
+            total=total_bytes,
+            desc="Downloading AMOS",
+            unit="B",
+            unit_scale=True,
+            unit_divisor=1024,
+        ) as progress:
+
+            for member in members:
+                target = out_dir / member
+                target.parent.mkdir(parents=True, exist_ok=True)
+
+                with z.open(member) as source, open(target, "wb") as dest:
+                    while True:
+                        chunk = source.read(1024 * 1024)
+                        if not chunk:
+                            break
+
+                        dest.write(chunk)
+                        progress.update(len(chunk))
+
+    print("AMOS download complete!")
 
 
 def download_full(out_dir):
