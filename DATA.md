@@ -126,5 +126,27 @@ volumes in a temporary folder (ellipsoid "organs" and "lesions" with noise; NIfT
 code runs end to end on CPU, including GitHub Actions. They contain no patient data, are deleted afterwards, and their metric values mean nothing.
 
 ---
+<!-- Append to DATA.md -->
 
+## 7. ISLES-2022 (ischemic stroke lesion segmentation)
+
+| | ISLES-2022 (train, in-domain test) |
+| --- | --- | --- |
+| Source | Zenodo record 7960856 (`ISLES-2022.zip`, 1.7 GB, md5 `302ee280373cdd5c190ab763d72a7a50`) 
+| Cases | 250 MRI cases (multi-centre), DWI, ADC, expert lesion mask on the DWI grid | 149 public training cases; baseline CT / CTP plus **follow-up MRI (ses-02, 2-9 days after treatment): DWI + ADC + lesion mask** |
+| Used here | DWI, ADC, mask | follow-up DWI, ADC and mask |
+| Space | native (DWI grid for the mask) | follow-up MRI skull-stripped and registered to NCCT space (`space-ncct` files preferred) |
+| Licence | CC BY 4.0 | CC BY-NC-SA (non-commercial) |
+| Download | `python -m surge3d.cli isles-download` | by hand; extract anywhere below `data/isles24` (files are found by name) |
+
+**Preprocessing** (`isles_data.preprocess_case`, identical for both datasets): load, reorient to RAS, resample the DWI to the working isotropic
+spacing (median in-plane DWI voxel of ISLES-2022 rounded to 0.5 mm, clipped to 1.0-2.0 mm; the same spacing is used for ISLES'24), resample
+ADC / mask onto the DWI grid (linear / nearest), crop to the brain bounding box (+4 voxels), z-score each channel inside the brain mask
+(non-zero voxels), clip to [-5, 5], background 0.
+
+**Split.** ISLES-2022: subject-level 70 / 15 / 15, `RandomState(42)`, `splits/isles/split_isles22.json`, shared by all experiments. ISLES'24 (only if
+enabled): not split; all cases are external test. A case that fails preprocessing is dropped from every experiment (`results/isles/dropped_cases.json`).
+
+**Citations.** Hernandez Petzsche et al., *ISLES 2022: a multi-center MRI stroke lesion segmentation dataset*, Sci Data 9, 762 (2022);
+Riedel et al., *ISLES'24 – a real-world longitudinal multimodal stroke dataset*, arXiv:2408.11142.
 
