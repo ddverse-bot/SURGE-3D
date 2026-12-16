@@ -10,7 +10,7 @@ jobs:
         with: { lfs: true }
       - uses: actions/setup-python@v5
         with: { python-version: "3.11", cache: pip }
-      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -r requirements.txt && pip install -e . --no-deps
       - run: python -m pytest -x -q -s
 
