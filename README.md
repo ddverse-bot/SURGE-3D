@@ -37,6 +37,7 @@ Training uses an initial segmentation warm-up followed by joint optimization wit
 </details>
 
 For mathematical definitions, derivations, and implementation foundations, see [`mathematical_foundations/`](mathematical_foundations/).
+<img width="3426" height="2944" alt="mermaid-diagram" src="https://github.com/user-attachments/assets/322fef9f-38d4-4d65-abc5-865031ef858e" />
 
 ## Experimental Scope
 
