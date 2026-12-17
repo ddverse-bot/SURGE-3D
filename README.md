@@ -20,6 +20,8 @@ The framework combines conventional segmentation supervision with a surface-awar
 - **Empirical concentration regularization:** introduces a data-derived concentration envelope to identify excessive localization of uncertainty.
 - **Joint optimization:** integrates geometric uncertainty regularization with conventional segmentation objectives.
 - **Extensive experimental evaluation:** includes component ablations, hyperparameter sensitivity, in-domain baselines, and cross-dataset and cross-modality experiments.
+## Architecture
+<img width="1998" height="1125" alt="arch" src="https://github.com/user-attachments/assets/4613afc1-7e89-4a9a-8072-fc9d98be55be" />
 
 ## Method Overview
 
