@@ -245,20 +245,7 @@ SURGE-3D/
 - Sensitivity and ablation tables can be regenerated from saved experiment outputs.
 - Large datasets, caches, and experiment checkpoints should be stored outside version control.
 
-Experimental limitations and dataset-specific considerations are documented in the accompanying project files.
 
-## Citation
-
-If you use this work, please cite the associated publication or preprint once its bibliographic details are available.
-
-```bibtex
-@article{surge3d,
-  title   = {SURGE-3D: Geometry-Aware Uncertainty Regularization for 3D Medical Image Segmentation},
-  author  = {Author(s)},
-  journal = {Publication venue},
-  year    = {Year}
-}
-```
 
 ## Acknowledgements
 
